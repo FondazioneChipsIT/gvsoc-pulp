@@ -609,16 +609,25 @@ void NetworkInterfaceV2::narrow_retry(vp::Block *__this, vp::IoRetryChannel)
     _this->retry_target(false);
 }
 
+// Retry channel of a denied write. An atomic is a write here (is_write, as
+// IoRetryChannel says), but core IoV2SharedClockBridge keys its channels on
+// the opcode and holds an atomic on its read channel, so it would never see a
+// write retry and the atomic would stay denied for ever (a Spatz amoadd behind
+// a store to another destination of the same ID, magia_v4
+// atomic_mesh_spatz_test). Any channel reaches both; a master holding nothing
+// on the other channel ignores it.
+static const vp::IoRetryChannel write_retry_channel = vp::IO_RETRY_ANY;
+
 void NetworkInterfaceV2::input_room(int nw, int input)
 {
     if (nw == NW_REQ || (nw == NW_WIDE && input == NetworkQueueV2::IN_WIDE_W))
     {
         // A request input: the initiator it denied may send again, on that
-        // channel only.
+        // channel only (any channel for writes, see write_retry_channel).
         bool wide = nw == NW_WIDE || input == NetworkQueueV2::IN_REQ_WIDE_AR;
         bool write = input == NetworkQueueV2::IN_REQ_NARROW_W || nw == NW_WIDE;
         (wide ? this->wide_input_itf : this->narrow_input_itf).retry(
-            write ? vp::IO_RETRY_WRITE : vp::IO_RETRY_READ);
+            write ? write_retry_channel : vp::IO_RETRY_READ);
         return;
     }
 
@@ -1371,7 +1380,7 @@ void NetworkInterfaceV2::fsm_handler(vp::Block *__this, vp::ClockEvent *event)
             {
                 _this->owes_id_retry[w][d] = false;
                 vp::IoSlave &itf = w ? _this->wide_input_itf : _this->narrow_input_itf;
-                itf.retry(d ? vp::IO_RETRY_WRITE : vp::IO_RETRY_READ);
+                itf.retry(d ? write_retry_channel : vp::IO_RETRY_READ);
             }
         }
     }
