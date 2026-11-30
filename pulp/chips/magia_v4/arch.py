@@ -67,32 +67,36 @@ class MagiaArch:
     L1_ADDR_END             = L1_ADDR_START + L1_SIZE - 1
     L1_TILE_OFFSET          = 0x0010_0000
     L2_ADDR_START           = 0xC000_0000
-    # Default L2 size, overridden by the l2_size target parameter: the L2
-    # window of the RTL (magia_tile_pkg.sv), up to 0xFFFF_FFFF. It holds the
-    # stdout address, which the testbench L2 takes as any other write.
-    L2_SIZE                 = 0x4000_0000
-    L2_MAX_SIZE             = L2_SIZE
+    # Default L2 size, overridden by the l2_size target parameter: up to
+    # 0xFFFF_EFFF, just below the CSR page (CSR_PAGE_ADDR, the last 4 KiB of
+    # the 32-bit space), so that the L2 / host RAM memfd and the CSR memfd do
+    # not overlap. The L2 window of the RTL (magia_tile_pkg.sv) goes up to
+    # 0xFFFF_FFFF (L2_MAX_SIZE). It holds the stdout address, which the
+    # testbench L2 takes as any other write.
+    L2_SIZE                 = 0x3FFF_F000
+    L2_MAX_SIZE             = 0x4000_0000
     L2_ADDR_END             = L2_ADDR_START + L2_SIZE - 1
     # Fixed, as in the RTL and SDK
     TEST_END_ADDR_START     = 0xCCFF_0000
     TEST_END_SIZE           = 0x400
     FETCH_ENABLE_SIZE       = 0x4
-    # Fetch enable word after the test end area, as on magia_v2
-    FETCH_ENABLE_ADDR_START = TEST_END_ADDR_START + TEST_END_SIZE
-    # Entry point word, written by the host (RTEMS) before the fetch enable pattern
-    ENTRY_ADDR_START        = FETCH_ENABLE_ADDR_START + 0x8
     # UMA control words (fetch enable, entry): held by a dedicated CSR memfd,
-    # created by the launcher, holding the host page CSR_PAGE_ADDR (memfd offset
-    # 0 = CSR_PAGE_ADDR, the words at offset 0x400 and 0x408). QEMU maps it over
-    # that page (alias of the words when its RAM covers the page, whole page
-    # when its RAM ends below it). The fetch enable module reads the words from
-    # it directly, not through the L2. MAGIA cores still see the L2 at these
-    # addresses (TEST_END goes to the kill module), not the CSR memfd.
+    # created by the launcher, holding the host page CSR_PAGE_ADDR, the last
+    # 4 KiB of the 32-bit space (memfd offset 0 = CSR_PAGE_ADDR, the words at
+    # offset 0x0 and 0x8). QEMU maps it as a whole page (-M cheshire,
+    # csr-memdev=...), its RAM ends at or below CSR_PAGE_ADDR. The fetch enable
+    # module reads the words from it directly, not through the L2. MAGIA cores
+    # do not access them (the default L2 ends below CSR_PAGE_ADDR).
     # Empty UMA_CSR_MEMFD_PATH: the words stay in the host RAM / L2 memfd
-    # (UMA_MEMFD_PATH) and the module reads them from there (single memfd).
+    # (UMA_MEMFD_PATH) and the module reads them from there (single memfd,
+    # which must then cover CSR_PAGE_ADDR).
     UMA_CSR_MEMFD_PATH      = '/tmp/magia_csr'
-    CSR_PAGE_ADDR           = 0xCCFF_0000
+    CSR_PAGE_ADDR           = 0xFFFF_F000
     CSR_PAGE_SIZE           = 0x1000
+    # Fetch enable word, first word of the CSR page (independent of TEST_END)
+    FETCH_ENABLE_ADDR_START = CSR_PAGE_ADDR
+    # Entry point word, written by the host (RTEMS) before the fetch enable pattern
+    ENTRY_ADDR_START        = CSR_PAGE_ADDR + 0x8
     # Cycles between two reads of the fetch enable word
     FETCH_ENABLE_POLL_PERIOD = 1000
     # UMA: the shared memfd is the host RAM (QEMU/RTEMS), whose offset 0 is at
@@ -100,8 +104,8 @@ class MagiaArch:
     # host sees at L2_ADDR_START (memfd offset L2_ADDR_START -
     # UMA_HOST_ADDR_START, see pulp/memory/uma_memfd.cpp), so MAGIA and the
     # host use the same physical addresses for the L2. The host RAM must
-    # therefore cover L2_ADDR_START + l2_size (e.g. 0x6000_0000 bytes with the
-    # default 1 GiB L2: QEMU -m 1536M or more, or a smaller l2_size).
+    # therefore cover L2_ADDR_START + l2_size (e.g. 0x5FFF_F000 bytes with the
+    # default L2, up to 0xFFFF_EFFF).
     # Must match the DRAM base of the QEMU cheshire machine
     # (CHESHIRE_DRAM in qemu/hw/riscv/cheshire.c), RTEMS is linked there too.
     UMA_HOST_ADDR_START     = 0xA000_0000
