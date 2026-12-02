@@ -109,14 +109,21 @@ class MagiaArch:
     # Must match the DRAM base of the QEMU cheshire machine
     # (CHESHIRE_DRAM in qemu/hw/riscv/cheshire.c), RTEMS is linked there too.
     UMA_HOST_ADDR_START     = 0xA000_0000
-    # Shared memory file (host RAM), created by the launcher. If the path is
-    # not empty: the L2 is the host RAM (memfd) and the host starts the tiles
-    # through the fetch enable word, in this case ENABLE_PCIE_VFIO must be false
-    # otherwise a runtime error is raised. If the path is empty: the L2 is a
-    # private memory, the GVSOC ELF loader (in case ENABLE_PCIE_VFIO is false)
-    # or the PCIe VFIO (in case ENABLE_PCIE_VFIO is true) loads the binary and
-    # starts the tiles
+    # Shared memory file (host RAM), created by the launcher, used only with
+    # the 'uma' target parameter set to true (see UMA_ENABLE)
     UMA_MEMFD_PATH          = '/tmp/magia_uma'
+    # Default of the 'uma' target parameter (magia_v4:...,uma=true).
+    # True: the L2 is the host RAM (memfd UMA_MEMFD_PATH) and the host starts
+    # the tiles through the fetch enable word (CSR memfd UMA_CSR_MEMFD_PATH);
+    # ENABLE_PCIE_VFIO must then be false, otherwise a runtime error is raised.
+    # False (standalone GVSoC): the L2 is a private memory, the GVSoC ELF
+    # loader (ENABLE_PCIE_VFIO false) or the PCIe VFIO bridge (ENABLE_PCIE_VFIO
+    # true) loads the binary and starts the tiles.
+    # The parameter reshapes the component tree, so it is part of the target
+    # name: build both targets in the same install to run both modes, e.g.
+    #   make build TARGETS="magia_v4:n_tiles_x=4,n_tiles_y=4,nb_pulp_cores=8 \
+    #       magia_v4:n_tiles_x=4,n_tiles_y=4,nb_pulp_cores=8,uma=true"
+    UMA_ENABLE              = False
     STDOUT_ADDR             = 0xFFFF_0004
 
     # Boot address of the tile (magia.sv boot_addr_i, the start of the code in
@@ -227,8 +234,15 @@ class MagiaTree(Tree):
                 description='Number of pulp cores').value
             print(f"PULP complex enabled with {self.nb_pulp_cores} cores")
             
-        if MagiaArch.ENABLE_PCIE_VFIO and MagiaArch.UMA_MEMFD_PATH:
-           raise RuntimeError('When ENABLE_PCIE_VFIO is true,  UMA_MEMFD_PATH must be empty')
+        # UMA with the host (QEMU/RTEMS), see MagiaArch.UMA_ENABLE
+        self.uma = TargetParameter(parent, name='uma',
+            value=MagiaArch.UMA_ENABLE, cast=bool,
+            description='L2 shared with the host RAM (memfd) and tiles started '
+                'by the host; false (default) to run GVSoC standalone').value
+        if self.uma and MagiaArch.ENABLE_PCIE_VFIO:
+            raise RuntimeError('uma=true is not supported when ENABLE_PCIE_VFIO is true')
+        if self.uma and not MagiaArch.UMA_MEMFD_PATH:
+            raise RuntimeError('uma=true requires a non-empty UMA_MEMFD_PATH')
            
         
 class MagiaDSE:

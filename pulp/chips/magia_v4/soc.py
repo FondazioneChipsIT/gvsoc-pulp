@@ -61,9 +61,9 @@ class MagiaV4Soc(gvsoc.systree.Component):
 
         # UMA: the L2 is the host RAM (memfd). With the PCIe bridge the host
         # reaches the L2 through DMA, and without UMA (target parameter
-        # uma=false, standalone GVSoC) there is no host, so the L2 is a
-        # private memory.
-        uma = MagiaArch.UMA_MEMFD_PATH
+        # uma=false, the default: standalone GVSoC) there is no host, so the
+        # L2 is a private memory.
+        uma = tree.uma
         # Bin Loader: not needed when the host loads the ELF (UMA) or with the PCIe bridge
         ctrl_core_loader = None
         if not MagiaArch.ENABLE_PCIE_VFIO and not uma:
