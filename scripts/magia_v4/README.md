@@ -1,0 +1,63 @@
+# MAGIA v4 run scripts
+
+Scripts to run the MAGIA v4 platform (`magia_v4` target) with GVSoC alone or
+together with QEMU (Cheshire, RTEMS) on a shared memory (UMA), optionally with
+the sanitizers. They are not installed by the build (`PATTERN scripts EXCLUDE`
+in `pulp/CMakeLists.txt`).
+
+| File | What it does |
+|---|---|
+| `launch_qemu_cheshire_gvsoc_magia_with_elf_loader.py` | Launcher of the UMA flow: creates the RAM/L2 and CSR memfds (`/tmp/magia_uma`, `/tmp/magia_csr`), starts GVSoC (`magia_v4:...,uma=true`) and QEMU on them. Options for ASan+UBSan (`--sanitize`), TSan (`--tsan`), Valgrind (`--valgrind`), `--end-on-gvsoc-exit`, `--report-tag`; see `-h`. |
+| `run_mesh_sanitizers.sh` | Runs the magia-sdk tests on GVSoC alone (`magia_v4` target without `uma`: ELF loader, private L2), one after the other, in mode `asan`, `tsan` or `none`, and writes a summary. |
+| `run_qemu_suite_sanitizers.sh` | Runs the same tests in the full QEMU + GVSoC flow: each MAGIA ELF is embedded in the RTEMS sample `test_elf_loader` (`make rtems MAGIA_ELF=...`), `test_omp_offload` uses its own sample. Sanitizers on the simulators (`asan`, `tsan`) and UBSan on the guest code (RTEMS, MAGIA). |
+
+## Mode selection in GVSoC
+
+The `uma` target parameter (`pulp/chips/magia_v4/arch.py`, default `false`)
+selects the mode. It reshapes the component tree, so both targets must be in
+the build:
+
+    T=magia_v4:n_tiles_x=4,n_tiles_y=4,nb_pulp_cores=8
+    make build TARGETS="$T $T,uma=true"                 # install
+    make build SANITIZE=1 TARGETS="$T $T,uma=true"      # install-san (ASan + UBSan)
+    make build SANITIZE=thread TARGETS="$T $T,uma=true" # install-tsan (TSan)
+
+`SANITIZE` is handled by the top-level gvsoc `Makefile`.
+
+## Usage
+
+    ./launch_qemu_cheshire_gvsoc_magia_with_elf_loader.py --bios <rtems>.exe --timeout 600
+    ./run_mesh_sanitizers.sh asan|tsan|none [test ...]
+    ./run_qemu_suite_sanitizers.sh [--no-omp] asan|tsan|none [test ...]
+
+Run any of them with `-h` for the options. Without test names the two suites
+run every executable of the magia-sdk build dir except the tests using the NoC
+collectives (not modelled by magia_v4); `run_qemu_suite_sanitizers.sh` expects a
+magia-sdk build made with `ubsan=1` (default `~/magia-sdk/build_mesh_ubsan`) and
+RTEMS built with `make rtems UBSAN=1`.
+
+## Paths
+
+The scripts assume the usual layout of the work area, overridable where noted:
+
+- GVSoC in `~/gvsoc` (installs `install`, `install-san`, `install-tsan`; work
+  dir and reports in `~/gvsoc/simout`); `GVSOC=` for the suites;
+- QEMU builds in `~/qemu/build`, `build-san`, `build-tsan` (TSan glib in
+  `~/glib-tsan/build`);
+- magia-sdk in `~/magia-sdk` (`MAGIA_SDK=`), cpu-benchmarks-collection (RTEMS) in
+  `~/cpu-benchmarks-collection` (`CBC=`).
+
+`run_qemu_suite_sanitizers.sh` finds the launcher next to itself, also when it
+is run through a symlink.
+
+## Outputs
+
+- `run_mesh_sanitizers.sh`: `~/gvsoc/simout/mesh-<mode>/` (`<test>.log`,
+  `tsan-<test>.<pid>`, `summary.txt`).
+- `run_qemu_suite_sanitizers.sh`: `~/gvsoc/simout/qemu-<mode>/` (`<test>.log`,
+  `<test>.rtems.log`, `summary.txt`); simulator reports in `~/gvsoc/simout/`
+  named after the test: `sanitizer-<qemu|gvsoc>-<test>.<pid>`,
+  `sanitizer-<qemu|gvsoc>-<test>-stderr.<pid>.log`, `tsan-<qemu|gvsoc>-<test>.<pid>`.
+
+On WSL the TSan runtime of gcc 13 needs `setarch -R`: the launcher and the
+gvsoc `Makefile` add it by themselves.
