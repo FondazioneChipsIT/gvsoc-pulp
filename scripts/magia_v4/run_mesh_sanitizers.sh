@@ -15,7 +15,7 @@
 #   no test given: every executable in <build-dir>/bin, except the excluded ones
 #   tests given by name are always run, unless excluded with -x
 # Options:
-#   -b, --build-dir DIR   magia-sdk build dir (default ~/magia-sdk/build_mesh)
+#   -b, --build-dir DIR   magia-sdk build dir (default ~/magia-sdk/build_mesh_ubsan)
 #   -g, --gvrun PATH      gvrun to use (default from the mode)
 #   -t, --timeout SEC     per-test timeout (default: asan 900, tsan 1800, none 300)
 #   -x, --exclude TEST    skip TEST (repeatable; replaces the default list
@@ -44,7 +44,7 @@ GVSOC=${GVSOC:-$HOME/gvsoc}
 
 usage() { sed -n '2,/^$/{s/^# \{0,1\}//;p}' "$0"; }
 
-build_dir=$MAGIA_SDK/build_mesh
+build_dir=$MAGIA_SDK/build_mesh_ubsan
 gvrun=""
 tmo=""
 out=""
