@@ -70,6 +70,13 @@ import sys
 import threading
 import time
 
+# UBSan suppressions for GVSoC (vptr false positives of the wire ports), next to
+# this script also when it is run through a symlink
+GVSOC_UBSAN_SUPP = os.path.join(os.path.dirname(os.path.realpath(__file__)), "ubsan_gvsoc.supp")
+# Valgrind suppressions for QEMU (Helgrind false positives on RCU and vCPU kick),
+# applied automatically to QEMU under Valgrind
+QEMU_VALGRIND_SUPP = os.path.join(os.path.dirname(os.path.realpath(__file__)), "valgrind_qemu.supp")
+
 BACKEND_ID = "uma_ram"
 CSR_BACKEND_ID = "uma_csr"
 # Host address of offset 0 of the RAM memfd (QEMU cheshire DRAM base,
@@ -156,6 +163,8 @@ def valgrind_stub(tool: str, proc: str, suppressions: list) -> list:
     if proc == "qemu":
         # TCG generates (and patches) host code at run time
         stub += ["--smc-check=all-non-file"]
+        if os.path.isfile(QEMU_VALGRIND_SUPP):
+            suppressions = [QEMU_VALGRIND_SUPP] + list(suppressions)
     stub += [f"--suppressions={os.path.abspath(os.path.expanduser(f))}" for f in suppressions]
     return stub
 
@@ -190,8 +199,11 @@ def sanitizer_env(proc: str, leaks: bool = True) -> dict:
     env["ASAN_OPTIONS"] = ":".join(filter(None, [
         env.get("ASAN_OPTIONS", ""), "detect_odr_violation=0", "abort_on_error=0",
         "halt_on_error=1", "verify_asan_link_order=0", "" if leaks else "detect_leaks=0", log]))
+    # GVSoC: suppressions of the vptr false positives (see ubsan_gvsoc.supp)
+    supp = (f"suppressions={GVSOC_UBSAN_SUPP}"
+            if proc == "gvsoc" and os.path.isfile(GVSOC_UBSAN_SUPP) else "")
     env["UBSAN_OPTIONS"] = ":".join(filter(None, [
-        env.get("UBSAN_OPTIONS", ""), "print_stacktrace=1", log]))
+        env.get("UBSAN_OPTIONS", ""), "print_stacktrace=1", supp, log]))
     return env
 
 
@@ -352,8 +364,9 @@ def main() -> int:
     ap.add_argument("--valgrind-tool", choices=VALGRIND_TOOLS, default="memcheck",
                     help="valgrind tool (default memcheck)")
     ap.add_argument("--suppressions", action="append", default=[], metavar="FILE",
-                    help="valgrind suppressions file (repeatable, applied to every "
-                         "process run under valgrind)")
+                    help="extra valgrind suppressions file (repeatable, applied to every "
+                         "process run under valgrind); QEMU always gets "
+                         + os.path.basename(QEMU_VALGRIND_SUPP) + " (next to this script)")
     ap.add_argument("--gvsoc-wait", type=float, default=None, metavar="SECONDS",
                     help=f"max seconds to wait for GVSoC to map the memfds (default "
                          f"{GVSOC_WAIT:.0f}, x{SAN_SLOWDOWN:.0f} with --sanitize, x{TSAN_SLOWDOWN:.0f} with --tsan; "

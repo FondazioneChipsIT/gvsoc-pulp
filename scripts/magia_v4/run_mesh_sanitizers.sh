@@ -120,7 +120,10 @@ if [ "$mode" = asan ]; then
     # verify_asan_link_order=0: stdbuf (below) preloads libstdbuf before the ASan
     # runtime, which would otherwise refuse to start
     export ASAN_OPTIONS="detect_odr_violation=0:detect_leaks=$leaks:halt_on_error=1:verify_asan_link_order=0"
+    # suppressions of the GVSoC vptr false positives (wire ports), see the file
+    supp=$(dirname "$(readlink -f "$0")")/ubsan_gvsoc.supp
     export UBSAN_OPTIONS="print_stacktrace=1"
+    [ -f "$supp" ] && UBSAN_OPTIONS+=":suppressions=$supp"
 fi
 
 mkdir -p "$out"
