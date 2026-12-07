@@ -35,7 +35,8 @@
 #       --no-guest-ubsan  build RTEMS without UBSan (make rtems UBSAN=); changing
 #                         UBSAN rebuilds the whole RTEMS (~1500 files)
 #       --keep-rtems      at the end, leave RTEMS built with the last test's ELF
-#                         (default: rebuild it with the MAGIA_ELF it had before)
+#                         (default: rebuild it with the MAGIA_ELF and
+#                         MAGIA_BIN_DIR it had before)
 #   -o, --out DIR         logs and summary (default ~/gvsoc/simout/qemu-<mode>)
 #   -n, --dry-run         print the commands only
 #   -h, --help
@@ -131,6 +132,7 @@ has_omp() { readelf -sW "$1" 2>/dev/null | grep -q ' FUNC .* __omp_offloading_';
 
 # State of RTEMS before the suite, restored at the end
 prev_elf=$(sed -n 's/^MAGIA_ELF_PATH = //p' "$CONFIG_INI")
+prev_dir=$(sed -n 's/^MAGIA_BIN_DIR = //p' "$CONFIG_INI")   # OpenMP samples
 prev_ubsan=$(sed -n 's/^UBSAN_FLAGS = //p' "$CONFIG_INI")
 
 mkdir -p "$out"
@@ -219,15 +221,20 @@ done
 [ $dry -eq 1 ] && exit 0
 echo "OK=$n_ok not OK=$n_ko skipped=$n_skip (logs in $out)" | tee -a "$summary"
 
-# Restore the MAGIA ELF RTEMS had before (UBSAN kept as in the suite: changing it
-# rebuilds all RTEMS)
-if [ $keep_rtems -eq 0 ] && [ -n "$prev_elf" ]; then
-    if [ -f "$prev_elf" ]; then
-        echo "restoring RTEMS: make rtems UBSAN=$ubsan_val MAGIA_ELF=$prev_elf"
-        make -C "$CBC" rtems UBSAN="$ubsan_val" MAGIA_ELF="$prev_elf" > "$out/restore.rtems.log" 2>&1 \
+# Restore the MAGIA ELF / MAGIA_BIN_DIR RTEMS had before (UBSAN kept as in the
+# suite: changing it rebuilds all RTEMS); a missing ELF or dir is dropped
+if [ $keep_rtems -eq 0 ] && { [ -n "$prev_elf" ] || [ -n "$prev_dir" ]; }; then
+    [ -z "$prev_elf" ] || [ -f "$prev_elf" ] ||
+        { echo "note: the previous MAGIA_ELF ($prev_elf) no longer exists"; prev_elf=; }
+    [ -z "$prev_dir" ] || [ -d "$prev_dir" ] ||
+        { echo "note: the previous MAGIA_BIN_DIR ($prev_dir) no longer exists"; prev_dir=; }
+    if [ -n "$prev_elf" ] || [ -n "$prev_dir" ]; then
+        echo "restoring RTEMS: make rtems UBSAN=$ubsan_val MAGIA_ELF=$prev_elf MAGIA_BIN_DIR=$prev_dir"
+        make -C "$CBC" rtems UBSAN="$ubsan_val" MAGIA_ELF="$prev_elf" MAGIA_BIN_DIR="$prev_dir" \
+            > "$out/restore.rtems.log" 2>&1 \
             || echo "RTEMS restore failed, see $out/restore.rtems.log" >&2
     else
-        echo "note: the previous MAGIA_ELF ($prev_elf) no longer exists; RTEMS keeps the last test's ELF"
+        echo "note: RTEMS keeps the last test's ELF"
     fi
 fi
 [ $n_ko -eq 0 ]
