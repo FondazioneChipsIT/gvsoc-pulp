@@ -17,8 +17,9 @@
 # (ELFs of a magia-sdk build made with ubsan=1, default build_mesh_ubsan).
 # ASan does not exist for the guest code (RTEMS, MAGIA).
 # The GVSoC install must contain the target $T,uma=true:
-#   make build [SANITIZE=1|thread] TARGETS="$T $T,uma=true"
+#   make build TARGETS="$T $T,uma=true"
 #   T=magia_v4:n_tiles_x=4,n_tiles_y=4,nb_pulp_cores=8
+# (build_gvsoc_sanitized.sh asan|tsan builds these two targets by default)
 #
 # Usage: run_qemu_suite_sanitizers.sh [options] asan|tsan|none [test ...]
 #   no test given: every executable in <build-dir>/bin, except DEFAULT_EXCLUDES;

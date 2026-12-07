@@ -20,11 +20,15 @@ selects the mode. It reshapes the component tree, so both targets must be in
 the build:
 
     T=magia_v4:n_tiles_x=4,n_tiles_y=4,nb_pulp_cores=8
-    make build TARGETS="$T $T,uma=true"                 # install
-    make build SANITIZE=1 TARGETS="$T $T,uma=true"      # install-san (ASan + UBSan)
-    make build SANITIZE=thread TARGETS="$T $T,uma=true" # install-tsan (TSan)
+    source sourceme.sh                     # gvrun in PATH
+    make build TARGETS="$T $T,uma=true"    # install
+    ./build_gvsoc_sanitized.sh asan        # build-san / install-san (ASan + UBSan)
+    ./build_gvsoc_sanitized.sh tsan        # build-tsan / install-tsan (TSan)
 
-`SANITIZE` is handled by the top-level gvsoc `Makefile`.
+`build_gvsoc_sanitized.sh` (default targets: the two above) runs the unmodified
+top-level gvsoc `Makefile`, passing the sanitizer flags through
+`CFLAGS`/`CXXFLAGS`/`LDFLAGS` (read by CMake at the first configure of the build
+dir; the script stops if an existing build dir has other flags).
 
 ## Usage
 

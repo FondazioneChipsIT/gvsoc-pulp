@@ -4,12 +4,13 @@
 # with the sanitized GVSoC builds, one test after the other, and summarize.
 #
 # Modes:
-#   asan  ASan + UBSan build (~/gvsoc/install-san, make build SANITIZE=1)
-#   tsan  TSan build         (~/gvsoc/install-tsan, make build SANITIZE=thread)
+#   asan  ASan + UBSan build (~/gvsoc/install-san, build_gvsoc_sanitized.sh asan)
+#   tsan  TSan build         (~/gvsoc/install-tsan, build_gvsoc_sanitized.sh tsan)
 #   none  normal build       (~/gvsoc/install), reference run
 # The GVSoC install must contain the standalone target, i.e. be built with
-#   make build [SANITIZE=1|thread] TARGETS="$T $T,uma=true"
+#   make build TARGETS="$T $T,uma=true"
 #   T=magia_v4:n_tiles_x=4,n_tiles_y=4,nb_pulp_cores=8
+# (build_gvsoc_sanitized.sh asan|tsan builds these two targets by default)
 #
 # Usage: run_mesh_sanitizers.sh [options] asan|tsan|none [test ...]
 #   no test given: every executable in <build-dir>/bin, except the excluded ones

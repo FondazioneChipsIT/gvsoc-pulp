@@ -46,14 +46,14 @@ or MAGIA, nor the writes of the other process to the memfds.
 
   # ASan + UBSan (diagnostic mode) on both simulators: needs the sanitized builds
   #   QEMU:  ~/qemu/build-san  (configure --enable-asan --enable-ubsan --disable-werror)
-  #   GVSoC: make build SANITIZE=1 TARGETS=...  (-> ~/gvsoc/install-san)
+  #   GVSoC: build_gvsoc_sanitized.sh asan  (-> ~/gvsoc/install-san)
   # reports: ASan/LSan in simout/sanitizer-<qemu|gvsoc>.<pid>; UBSan errors in the
   # copy of stderr simout/sanitizer-<qemu|gvsoc>-stderr.<pid>.log (see tee_stderr).
   # GVSoC runs with detect_leaks=0 (--gvsoc-leaks to keep LeakSanitizer on)
   ./launch_qemu_cheshire_gvsoc_magia_with_elf_loader.py --bios ... --sanitize
 
   # TSan: --tsan (= --tsan gvsoc), --tsan qemu, --tsan both
-  #   GVSoC: make build SANITIZE=thread (-> ~/gvsoc/install-tsan)
+  #   GVSoC: build_gvsoc_sanitized.sh tsan  (-> ~/gvsoc/install-tsan)
   #   QEMU:  ~/qemu/build-tsan (configure --enable-tsan --disable-werror
   #          --extra-cflags=-O0), run with the TSan glib of ~/glib-tsan
   # under WSL the TSan processes run under 'setarch -R' (see tsan_setarch)
@@ -115,11 +115,11 @@ GVSOC_WAIT = 10.0    # default max seconds to wait for GVSoC to map the memfds (
 GVSOC_GRACE = 10.0   # default seconds to let GVSoC finish after QEMU exits (--gvsoc-grace)
 
 LOCAL_QEMU = os.path.expanduser("~/qemu/build/qemu-system-riscv64")
-# --sanitize: ASan + UBSan builds (QEMU build-san, GVSoC make SANITIZE=1)
+# --sanitize: ASan + UBSan builds (QEMU build-san, GVSoC build_gvsoc_sanitized.sh asan)
 SAN_QEMU = os.path.expanduser("~/qemu/build-san/qemu-system-riscv64")
 SAN_GVRUN = os.path.expanduser("~/gvsoc/install-san/bin/gvrun")
 SAN_SLOWDOWN = 3.0   # --gvsoc-wait/--gvsoc-grace defaults multiplied by this with --sanitize
-# --tsan: TSan builds of GVSoC (make SANITIZE=thread) and/or QEMU (build-tsan)
+# --tsan: TSan builds of GVSoC (build_gvsoc_sanitized.sh tsan) and/or QEMU (build-tsan)
 TSAN_GVRUN = os.path.expanduser("~/gvsoc/install-tsan/bin/gvrun")
 TSAN_QEMU = os.path.expanduser("~/qemu/build-tsan/qemu-system-riscv64")
 # QEMU TSan: glib built with TSan (GMutex/GCond otherwise give false positives,
@@ -354,7 +354,7 @@ def main() -> int:
                          "its leaks are the memories allocated at start, and LSan makes it exit rc=1)")
     vg.add_argument("--tsan", nargs="?", const="gvsoc", choices=("gvsoc", "qemu", "both"),
                     default=None,
-                    help="run the TSan build of GVSoC (make SANITIZE=thread), of QEMU "
+                    help="run the TSan build of GVSoC (build_gvsoc_sanitized.sh tsan), of QEMU "
                          "(build-tsan, with the TSan glib) or both, under setarch -R on WSL; "
                          "--tsan alone = gvsoc. Reports in "
                          f"{GVSOC_WORK_DIR}/tsan-<qemu|gvsoc>.<pid>")
