@@ -10,12 +10,16 @@
 # test_omp_<name>.exe. OK = launcher rc 0, "[host] TEST PASS" and
 # "*** END OF TEST" in the log.
 #
-# Usage: run_rtems_omp_samples.sh [-b BUILD_DIR] [-t SEC] [-o DIR] [test ...]
+# Usage: run_rtems_omp_samples.sh [-b BUILD_DIR] [-t SEC] [-o DIR]
+#                                 [--memfd-suffix SUFFIX] [test ...]
 #   test         matvec gesummv gesummv_dma mathf axpy axpy_dma offload (default: all, in this order)
 #   -b BUILD_DIR magia-sdk build dir of the MAGIA ELFs (default ~/magia-sdk/build_4tile)
 #   -t SEC       launcher timeout per test (default 600)
 #   -o DIR       logs: <DIR>/rtems.log (make rtems) and <DIR>/<test>.log
 #                (default ~/gvsoc/simout/rtems-omp)
+#   --memfd-suffix SUFFIX  passed to the launcher: memfds /tmp/magia_uma_SUFFIX,
+#                /tmp/magia_csr_SUFFIX (default /tmp/magia_uma, /tmp/magia_csr),
+#                e.g. --memfd-suffix "$USER"
 # The UBSAN setting of the current RTEMS configuration is kept (no full rebuild),
 # and at the end RTEMS is rebuilt with the MAGIA_ELF / MAGIA_BIN_DIR it had before.
 # Exit code: 0 if every test is OK, 1 otherwise.
@@ -32,12 +36,27 @@ build_dir=$HOME/magia-sdk/build_4tile
 timeout=600
 out=$HOME/gvsoc/simout/rtems-omp
 
+memfd_suffix=
+
+# Long option --memfd-suffix (getopts takes short ones only): taken out first
+args=()
+while [ $# -gt 0 ]; do
+    case $1 in
+        --memfd-suffix)
+            [ $# -ge 2 ] || { echo "--memfd-suffix needs a value" >&2; exit 2; }
+            memfd_suffix=$2; shift 2 ;;
+        --memfd-suffix=*) memfd_suffix=${1#*=}; shift ;;
+        *) args+=("$1"); shift ;;
+    esac
+done
+set -- ${args[@]+"${args[@]}"}
+
 while getopts "b:t:o:h" opt; do
     case $opt in
         b) build_dir=$OPTARG ;;
         t) timeout=$OPTARG ;;
         o) out=$OPTARG ;;
-        *) sed -n '2,20p' "$0"; exit 2 ;;
+        *) sed -n '2,/^# Exit code/p' "$0"; exit 2 ;;
     esac
 done
 shift $((OPTIND - 1))
@@ -73,7 +92,8 @@ for t in "${tests[@]}"; do
         # group, and QEMU -nographic setting up the terminal would be stopped
         # (SIGTTOU) when the script is started from an interactive shell
         timeout $((timeout + 100)) "$LAUNCHER" --bios "$exe" \
-            --timeout "$timeout" < /dev/null > "$log" 2>&1
+            --timeout "$timeout" ${memfd_suffix:+--memfd-suffix "$memfd_suffix"} \
+            < /dev/null > "$log" 2>&1
         rc=$?
         if [ $rc -eq 0 ] && grep -aq '\[host\] TEST PASS' "$log" &&
            grep -aq '\*\*\* END OF TEST' "$log"; then

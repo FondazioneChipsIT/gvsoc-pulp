@@ -90,6 +90,8 @@ class MagiaArch:
     # Empty UMA_CSR_MEMFD_PATH: the words stay in the host RAM / L2 memfd
     # (UMA_MEMFD_PATH) and the module reads them from there (single memfd,
     # which must then cover CSR_PAGE_ADDR).
+    # Default of the run-time attribute uma_csr_memfd
+    # (--attr magia_v4/uma_csr_memfd=<path>, e.g. /tmp/magia_csr_$USER).
     UMA_CSR_MEMFD_PATH      = '/tmp/magia_csr'
     CSR_PAGE_ADDR           = 0xFFFF_F000
     CSR_PAGE_SIZE           = 0x1000
@@ -110,7 +112,9 @@ class MagiaArch:
     # (CHESHIRE_DRAM in qemu/hw/riscv/cheshire.c), RTEMS is linked there too.
     UMA_HOST_ADDR_START     = 0xA000_0000
     # Shared memory file (host RAM), created by the launcher, used only with
-    # the 'uma' target parameter set to true (see UMA_ENABLE)
+    # the 'uma' target parameter set to true (see UMA_ENABLE). Default of the
+    # run-time attribute uma_memfd (--attr magia_v4/uma_memfd=<path>, e.g.
+    # /tmp/magia_uma_$USER).
     UMA_MEMFD_PATH          = '/tmp/magia_uma'
     # Default of the 'uma' target parameter (magia_v4:...,uma=true).
     # True: the L2 is the host RAM (memfd UMA_MEMFD_PATH) and the host starts
@@ -241,8 +245,16 @@ class MagiaTree(Tree):
                 'by the host; false (default) to run GVSoC standalone').value
         if self.uma and MagiaArch.ENABLE_PCIE_VFIO:
             raise RuntimeError('uma=true is not supported when ENABLE_PCIE_VFIO is true')
-        if self.uma and not MagiaArch.UMA_MEMFD_PATH:
-            raise RuntimeError('uma=true requires a non-empty UMA_MEMFD_PATH')
+        # UMA memfd paths: run-time attributes, like spatz_romfile. They are
+        # plain properties, outside the platform tree signature, so they change
+        # from run to run without a rebuild (e.g. one pair of memfds per user)
+        self.uma_memfd = Value(self, 'uma_memfd', MagiaArch.UMA_MEMFD_PATH, cast=str,
+            description='Host RAM / L2 memfd path (uma=true)')
+        self.uma_csr_memfd = Value(self, 'uma_csr_memfd', MagiaArch.UMA_CSR_MEMFD_PATH,
+            cast=str, description='CSR memfd path (uma=true); empty: the control '
+                'words are read from the host RAM memfd')
+        if self.uma and not self.uma_memfd:
+            raise RuntimeError('uma=true requires a non-empty uma_memfd')
            
         
 class MagiaDSE:

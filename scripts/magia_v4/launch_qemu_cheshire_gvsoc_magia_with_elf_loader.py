@@ -25,6 +25,8 @@ use that FDT (embedded DTB).
 
   1. memfd_create() + ftruncate() of both memfds
   2. symlinks /tmp/magia_uma, /tmp/magia_csr -> /proc/<launcher pid>/fd/<fd>
+     (--memfd-suffix S: /tmp/magia_uma_S, /tmp/magia_csr_S, passed to GVSoC
+     with --attr magia_v4/uma_memfd, magia_v4/uma_csr_memfd)
   3. start GVSoC (magia_v4) and wait until it has both memfds mapped
   4. start QEMU (-M cheshire,htif=on,load-fdt=off) on the same memfds
   5. when QEMU exits (or --timeout expires), stop GVSoC and clean up
@@ -343,6 +345,10 @@ def main() -> int:
     ap.add_argument("--tile", type=int, default=GVSOC_TILES, metavar="N",
                     help=f"GVSoC mesh NxN (default {GVSOC_TILES}): must be the magia-sdk "
                          "tiles=N of the MAGIA ELF embedded in --bios")
+    ap.add_argument("--memfd-suffix", default="", metavar="SUFFIX",
+                    help=f"memfds /tmp/{RAM_MEMFD_NAME}_SUFFIX and /tmp/{CSR_MEMFD_NAME}_SUFFIX "
+                         "instead of the default ones (passed to GVSoC with --attr "
+                         "magia_v4/uma_memfd, uma_csr_memfd), e.g. --memfd-suffix $USER")
     ap.add_argument("--qemu", default=None,
                     help=f"QEMU binary (may include args); default: {LOCAL_QEMU} "
                          f"({SAN_QEMU} with --sanitize, {TSAN_QEMU} with --tsan qemu|both)")
@@ -455,8 +461,11 @@ def main() -> int:
         return fd
 
     # 1-2. RAM + L2 memfd, CSR memfd
-    fd = new_memfd(RAM_MEMFD_NAME, RAM_SIZE)
-    csr_fd = new_memfd(CSR_MEMFD_NAME, CSR_PAGE_SIZE)
+    # --memfd-suffix S: magia_uma_S, magia_csr_S (memfd names and /tmp symlinks)
+    sfx = f"_{a.memfd_suffix}" if a.memfd_suffix else ""
+    ram_name, csr_name = RAM_MEMFD_NAME + sfx, CSR_MEMFD_NAME + sfx
+    fd = new_memfd(ram_name, RAM_SIZE)
+    csr_fd = new_memfd(csr_name, CSR_PAGE_SIZE)
     fds = (fd, csr_fd)
 
     def close_fds():
@@ -474,6 +483,10 @@ def main() -> int:
                                                          a.suppressions)]
     if a.gvsoc_trace_level:
         gv_cmd += [f"--trace-level={a.gvsoc_trace_level}"]
+    if sfx:
+        # default paths otherwise (MagiaArch.UMA_MEMFD_PATH, UMA_CSR_MEMFD_PATH)
+        gv_cmd += [f"--attribute=magia_v4/uma_memfd=/tmp/{ram_name}",
+                   f"--attribute=magia_v4/uma_csr_memfd=/tmp/{csr_name}"]
     gv_cmd += ["run"]
     print(f"[launcher] gvsoc: {' '.join(gv_cmd)}", flush=True)
     for t in traces:
@@ -488,7 +501,7 @@ def main() -> int:
         cleanup_links()
         sys.exit(f"[launcher] cannot start GVSoC: {e}")
     tees = [tee_stderr(gvsoc, "gvsoc")] if a.sanitize else []
-    for name in (RAM_MEMFD_NAME, CSR_MEMFD_NAME):
+    for name in (ram_name, csr_name):
         if not wait_for_mapping(gvsoc, name, a.gvsoc_wait) and gvsoc.poll() is not None:
             if gvsoc.returncode != 0:
                 cleanup_links()

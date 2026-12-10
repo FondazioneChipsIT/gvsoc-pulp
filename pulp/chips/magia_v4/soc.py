@@ -80,11 +80,11 @@ class MagiaV4Soc(gvsoc.systree.Component):
         # the CSR memfd or, without it, from the host RAM memfd.
         fetch_enabler = None
         if uma:
-            if MagiaArch.UMA_CSR_MEMFD_PATH:
-                fetch_memfd = MagiaArch.UMA_CSR_MEMFD_PATH
+            if tree.uma_csr_memfd:
+                fetch_memfd = tree.uma_csr_memfd
                 fetch_memfd_base = MagiaArch.CSR_PAGE_ADDR
             else:
-                fetch_memfd = MagiaArch.UMA_MEMFD_PATH
+                fetch_memfd = tree.uma_memfd
                 fetch_memfd_base = MagiaArch.UMA_HOST_ADDR_START
             fetch_enabler=FetchEnableModuleV2(self,'fetch-module',fetch_en_addr_base=MagiaArch.FETCH_ENABLE_ADDR_START,fetch_en_addr_size=MagiaArch.FETCH_ENABLE_SIZE,
                                             memfd=fetch_memfd, memfd_host_base=fetch_memfd_base,
@@ -112,7 +112,7 @@ class MagiaV4Soc(gvsoc.systree.Component):
             size=tree.l2_size, latency=MagiaDSE.SOC_L2_LATENCY, truncate=False,
             init=not uma))
         if uma:
-            l2_uma = UmaMemfd(self, 'L2-uma', memfd=MagiaArch.UMA_MEMFD_PATH,
+            l2_uma = UmaMemfd(self, 'L2-uma', memfd=tree.uma_memfd,
                 host_base=MagiaArch.UMA_HOST_ADDR_START, window_start=MagiaArch.L2_ADDR_START,
                 size=tree.l2_size)
             l2_uma.o_MEMINFO(l2_mem.i_MEMINFO())
