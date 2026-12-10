@@ -11,7 +11,7 @@
 # "*** END OF TEST" in the log.
 #
 # Usage: run_rtems_omp_samples.sh [-b BUILD_DIR] [-t SEC] [-o DIR] [test ...]
-#   test         matvec gesummv mathf axpy offload (default: all, in this order)
+#   test         matvec gesummv gesummv_dma mathf axpy axpy_dma offload (default: all, in this order)
 #   -b BUILD_DIR magia-sdk build dir of the MAGIA ELFs (default ~/magia-sdk/build_4tile)
 #   -t SEC       launcher timeout per test (default 600)
 #   -o DIR       logs: <DIR>/rtems.log (make rtems) and <DIR>/<test>.log
@@ -42,7 +42,7 @@ while getopts "b:t:o:h" opt; do
 done
 shift $((OPTIND - 1))
 tests=("$@")
-[ ${#tests[@]} -gt 0 ] || tests=(matvec gesummv mathf axpy offload)
+[ ${#tests[@]} -gt 0 ] || tests=(matvec gesummv gesummv_dma mathf axpy axpy_dma offload)
 
 [ -f "$CONFIG_INI" ] || { echo "RTEMS not configured: $CONFIG_INI (make rtems first)" >&2; exit 2; }
 mkdir -p "$out"
