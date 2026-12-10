@@ -101,7 +101,10 @@ GVRUN = os.path.expanduser("~/gvsoc/install/bin/gvrun")
 # Both targets must be in the GVSoC build:
 #   make build TARGETS="magia_v4:n_tiles_x=4,n_tiles_y=4,nb_pulp_cores=8 \
 #       magia_v4:n_tiles_x=4,n_tiles_y=4,nb_pulp_cores=8,uma=true"
-GVSOC_TARGET = "magia_v4:n_tiles_x=4,n_tiles_y=4,nb_pulp_cores=8,uma=true"
+# --tile N selects the NxN mesh (default 4): it must be the magia-sdk tiles=N
+# of the embedded MAGIA ELF, and its uma=true target must be in the build.
+GVSOC_TILES = 4
+GVSOC_TARGET = "magia_v4:n_tiles_x={0},n_tiles_y={0},nb_pulp_cores=8,uma=true"
 GVSOC_WORK_DIR = os.path.expanduser("~/gvsoc/simout")
 # GVSoC traces enabled by default (--trace=<regex>[:file]); without ':file' they go to GVSoC stdout
 GVSOC_TRACE_FILE = os.path.join(GVSOC_WORK_DIR, "l2_uma_trace.log")
@@ -337,6 +340,9 @@ def main() -> int:
     ap.add_argument("--timeout", type=float, default=600.0,
                     help="max seconds QEMU may run before both simulators are stopped "
                          "and the launcher exits with 124 (0 = no limit, default 600)")
+    ap.add_argument("--tile", type=int, default=GVSOC_TILES, metavar="N",
+                    help=f"GVSoC mesh NxN (default {GVSOC_TILES}): must be the magia-sdk "
+                         "tiles=N of the MAGIA ELF embedded in --bios")
     ap.add_argument("--qemu", default=None,
                     help=f"QEMU binary (may include args); default: {LOCAL_QEMU} "
                          f"({SAN_QEMU} with --sanitize, {TSAN_QEMU} with --tsan qemu|both)")
@@ -460,7 +466,7 @@ def main() -> int:
     # 3. GVSoC
     traces = [] if a.no_gvsoc_trace else (a.gvsoc_traces or GVSOC_DEFAULT_TRACES)
     # No --param binary: the MAGIA ELF is loaded by RTEMS
-    gv_cmd = (tsan_setarch() if tsan_gvsoc else []) + [os.path.expanduser(a.gvrun), "--target", GVSOC_TARGET, "--work-dir",
+    gv_cmd = (tsan_setarch() if tsan_gvsoc else []) + [os.path.expanduser(a.gvrun), "--target", GVSOC_TARGET.format(a.tile), "--work-dir",
               GVSOC_WORK_DIR] + [f"--trace={t}" for t in traces]
     if a.valgrind in ("gvsoc", "both"):
         # gvrun puts the --stub elements, in order, in front of the GVSoC launcher
