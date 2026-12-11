@@ -5,7 +5,11 @@
 # Every mesh test of magia-sdk is embedded in the RTEMS sample test_elf_loader
 # (make rtems MAGIA_ELF=<elf>), which loads it into the shared L2 and starts the
 # tiles; the run ends when GVSoC exits (launcher --end-on-gvsoc-exit). The
-# OpenMP test is run with its own RTEMS sample, test_omp_offload.
+# OpenMP tests (test_omp_<X>) are run with their own RTEMS sample, the host that
+# offloads the target regions (cpu-benchmarks-collection
+# target/cheshire/ports/rtems/test_omp_<X>, built by make rtems when MAGIA_ELF
+# is named test_omp_<X>); an OpenMP ELF without its sample is skipped (under
+# test_elf_loader nobody offloads and the tiles wait forever).
 #
 # Modes (simulators):
 #   asan  ASan + UBSan on QEMU and GVSoC (launcher --sanitize: ~/qemu/build-san,
@@ -24,6 +28,9 @@
 # Usage: run_qemu_suite_sanitizers.sh [options] asan|tsan|none [test ...]
 #   no test given: every executable in <build-dir>/bin, except DEFAULT_EXCLUDES;
 #   tests given by name are always run, unless excluded with -x
+#   ELFs that start Spatz (spatz_init(), e.g. the mgc kernels) are always skipped:
+#   the launcher gives GVSoC no Spatz boot ROM (spatz_romfile), so Spatz never
+#   becomes ready and the CV32 polls forever (SKIP spatz in the summary)
 # Options:
 #   -b, --build-dir DIR   magia-sdk build dir of the MAGIA ELFs
 #                         (default ~/magia-sdk/build_mesh_ubsan, made with
@@ -31,7 +38,7 @@
 #   -t, --timeout SEC     per-test QEMU timeout of the launcher
 #                         (default: asan 900, tsan 3600, none 300)
 #   -x, --exclude TEST    skip TEST (repeatable; replaces DEFAULT_EXCLUDES)
-#       --no-omp          skip the OpenMP tests: test_omp_offload and every ELF
+#       --no-omp          skip the OpenMP tests: every test_omp_<X> and every ELF
 #                         with OpenMP kernels (__omp_offloading_* functions)
 #       --no-guest-ubsan  build RTEMS without UBSan (make rtems UBSAN=); changing
 #                         UBSAN rebuilds the whole RTEMS (~1500 files)
@@ -46,7 +53,7 @@
 # with the RTEMS console, GVSoC and MAGIA output). Summary in <out>/summary.txt,
 # one line per test:
 #   rc          launcher exit code (GVSoC one for test_elf_loader, RTEMS one for
-#               test_omp_offload; 124 = timeout)
+#               the OpenMP samples; 124 = timeout)
 #   host_ubsan  UBSan errors of GVSoC + QEMU (launcher stderr copies)
 #   asan, tsan  ASan/LSan and TSan reports of the simulators
 #   rtems_ubsan, magia_ubsan  UBSan reports of the guest code
@@ -73,8 +80,12 @@ TARGET="magia_v4:n_tiles_x=4,n_tiles_y=4,nb_pulp_cores=8,uma=true"
 # test_idma_collective use the NoC collectives, not modelled by magia_v4 (they
 # poll forever)
 DEFAULT_EXCLUDES=(test_narrow_mcast test_narrow_sync test_idma_collective)
-# MAGIA ELFs run with their own RTEMS sample instead of test_elf_loader
-declare -A OWN_SAMPLE=([test_omp_offload]=test_omp_offload)
+# MAGIA ELFs run with their own RTEMS sample instead of test_elf_loader: every
+# test_omp_<X> with a sample of the same name in ports/rtems
+RTEMS_PORTS=$CBC/target/cheshire/ports/rtems
+own_sample() {
+    case "$1" in test_omp_*) [ -d "$RTEMS_PORTS/$1" ] && echo "$1" ;; esac
+}
 
 usage() { sed -n '2,/^$/{s/^# \{0,1\}//;p}' "$0"; }
 
@@ -130,6 +141,9 @@ fi
 # OpenMP kernels: FUNC symbols __omp_offloading_* (as gen_magia_omp_entries.py);
 # the section omp_offloading_entries is in every ELF, often empty
 has_omp() { readelf -sW "$1" 2>/dev/null | grep -q ' FUNC .* __omp_offloading_'; }
+# Spatz: spatz_init() (targets/magia/include/utils/magia_spatz_utils.h) waits for
+# SPATZ_READY printing this message, the only trace of the inline function in the ELF
+has_spatz() { grep -aqF '[CV32] Waiting for Spatz to be ready' "$1"; }
 
 # State of RTEMS before the suite, restored at the end
 prev_elf=$(sed -n 's/^MAGIA_ELF_PATH = //p' "$CONFIG_INI")
@@ -152,10 +166,21 @@ for t in "${tests[@]}"; do
     skip=0
     for e in "${excludes[@]}"; do [ "$t" = "$e" ] && skip=1; done
     if [ ! -f "$elf" ] || [ ! -x "$elf" ]; then echo "$t: not found in $build_dir/bin" >&2; skip=1; fi
-    if [ $skip -eq 0 ] && [ $no_omp -eq 1 ] && { [ -n "${OWN_SAMPLE[$t]:-}" ] || has_omp "$elf"; }; then skip=1; fi
+    own=$(own_sample "$t")
+    if [ $skip -eq 0 ] && [ $no_omp -eq 1 ] && { [ -n "$own" ] || has_omp "$elf"; }; then skip=1; fi
+    if [ $skip -eq 0 ] && [ -z "$own" ] && has_omp "$elf"; then
+        skip=1
+        if [ $dry -eq 1 ]; then echo "$t: SKIP omp (no RTEMS sample)"
+        else printf '%-24s %-8s (OpenMP: no RTEMS sample %s)\n' "$t" SKIP "$RTEMS_PORTS/$t" | tee -a "$summary"; fi
+    fi
+    if [ $skip -eq 0 ] && has_spatz "$elf"; then
+        skip=1
+        if [ $dry -eq 1 ]; then echo "$t: SKIP spatz"
+        else printf '%-24s %-8s (Spatz: no boot ROM in the UMA flow)\n' "$t" SKIP | tee -a "$summary"; fi
+    fi
     if [ $skip -eq 1 ]; then n_skip=$((n_skip+1)); continue; fi
 
-    sample=${OWN_SAMPLE[$t]:-test_elf_loader}
+    sample=${own:-test_elf_loader}
     exe=$SAMPLES/$sample.exe
     end_opt=()
     [ "$sample" = test_elf_loader ] && end_opt=(--end-on-gvsoc-exit)
@@ -202,9 +227,10 @@ for t in "${tests[@]}"; do
     errors=$(grep -ciE '(number of errors|n\. errors)[: ]+[1-9]|with [1-9][0-9]* errors|test fail|\] FAIL' "$log")
     passed=1
     [ $errors -eq 0 ] || passed=0
-    # own RTEMS sample: "*** END OF TEST" only on success ("[host] TEST PASS" can be
-    # interleaved with the GVSoC output)
-    [ "$sample" = test_elf_loader ] || grep -q '\*\*\* END OF TEST' "$log" || passed=0
+    # own RTEMS sample: "*** END OF TEST <name> ***" only on success; matched without
+    # the leading "*** ", which the GVSoC output can split from the rest of the line
+    # (as it can split "[host] TEST PASS")
+    [ "$sample" = test_elf_loader ] || grep -aq 'END OF TEST' "$log" || passed=0
     # test_elf_loader: the line "[RTEMS] MAGIA started, entry=..." (its prefix can
     # also be split by the GVSoC output)
     [ "$sample" != test_elf_loader ] || grep -q 'MAGIA started, entry=' "$log" || passed=0
