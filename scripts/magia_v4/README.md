@@ -11,7 +11,7 @@ in `pulp/CMakeLists.txt`).
 | `run_sanitizers_gvsoc_standalone.sh` | Runs the magia-sdk tests on GVSoC alone (`magia_v4` target without `uma`: ELF loader, private L2), one after the other, in mode `asan`, `tsan` or `none`, and writes a summary. |
 | `ubsan_gvsoc.supp` | UBSan suppressions for GVSoC (vptr false positives on the wire ports, whose typeinfo is local to each model `.so`), passed by the launcher (`--sanitize`) and by `run_sanitizers_gvsoc_standalone.sh asan`. |
 | `valgrind_qemu.supp` | Valgrind suppressions for QEMU (Helgrind false positives on RCU and vCPU kick, synchronized with C11 atomics), applied automatically by the launcher to QEMU under `--valgrind qemu\|both`. |
-| `run_sanitizers_gvsoc_with_qemu.sh` | Runs the same tests in the full QEMU + GVSoC flow: each MAGIA ELF is embedded in the RTEMS sample `test_elf_loader` (`make rtems MAGIA_ELF=...`), `test_omp_offload` uses its own sample. Sanitizers on the simulators (`asan`, `tsan`) and UBSan on the guest code (RTEMS, MAGIA). |
+| `run_sanitizers_gvsoc_with_qemu.sh` | Runs the same tests in the full QEMU + GVSoC flow: each MAGIA ELF is embedded in the RTEMS sample `test_elf_loader` (`make rtems MAGIA_ELF=...`); every OpenMP test `test_omp_<X>` uses its own RTEMS sample (`ports/rtems/test_omp_<X>` in cpu-benchmarks-collection), and an OpenMP ELF without one is skipped. Sanitizers on the simulators (`asan`, `tsan`) and UBSan on the guest code (RTEMS, MAGIA). |
 
 ## Mode selection in GVSoC
 
