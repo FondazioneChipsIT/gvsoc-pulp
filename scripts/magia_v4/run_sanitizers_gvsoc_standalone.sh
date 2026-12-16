@@ -15,6 +15,9 @@
 # Usage: run_sanitizers_gvsoc_standalone.sh [options] asan|tsan|none [test ...]
 #   no test given: every executable in <build-dir>/bin, except the excluded ones
 #   tests given by name are always run, unless excluded with -x
+#   ELFs that start Spatz (spatz_init(), e.g. the mgc kernels) are always skipped:
+#   the run gives GVSoC no Spatz boot ROM (spatz_romfile), so Spatz never becomes
+#   ready and the CV32 polls forever (SKIP spatz in the summary)
 # Options:
 #   -b, --build-dir DIR   magia-sdk build dir (default ~/magia-sdk/build_mesh_ubsan)
 #   -g, --gvrun PATH      gvrun to use (default from the mode)
@@ -56,6 +59,9 @@ dry=0
 DEFAULT_EXCLUDES=(test_omp_offload test_narrow_mcast test_narrow_sync test_idma_collective)
 excludes=()
 excl_set=0
+# Spatz: spatz_init() (targets/magia/include/utils/magia_spatz_utils.h) waits for
+# SPATZ_READY printing this message, the only trace of the inline function in the ELF
+has_spatz() { grep -aqF '[CV32] Waiting for Spatz to be ready' "$1"; }
 mode=""
 tests=()
 
@@ -138,6 +144,11 @@ for t in "${tests[@]}"; do
     for e in "${excludes[@]}"; do [ "$t" = "$e" ] && skip=1; done
     if [ ! -x "$build_dir/bin/$t" ] || [ ! -f "$build_dir/bin/$t" ]; then
         echo "$t: not found in $build_dir/bin" >&2; skip=1
+    fi
+    if [ $skip -eq 0 ] && has_spatz "$build_dir/bin/$t"; then
+        skip=1
+        if [ $dry -eq 1 ]; then echo "$t: SKIP spatz"
+        else printf '%-24s %-8s (Spatz: no boot ROM given to GVSoC)\n' "$t" SKIP | tee -a "$summary"; fi
     fi
     if [ $skip -eq 1 ]; then n_skip=$((n_skip+1)); continue; fi
 

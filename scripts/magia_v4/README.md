@@ -38,7 +38,10 @@ dir; the script stops if an existing build dir has other flags).
 
 Run any of them with `-h` for the options. Without test names the two suites
 run every executable of the magia-sdk build dir except the tests using the NoC
-collectives (not modelled by magia_v4); `run_sanitizers_gvsoc_with_qemu.sh` expects a
+collectives (not modelled by magia_v4). Both suites always skip the ELFs that
+start Spatz (`spatz_init()`, e.g. the mgc kernels): GVSoC gets no Spatz boot ROM
+(`spatz_romfile`), so the CV32 would wait for Spatz forever (`SKIP` line in the
+summary). `run_sanitizers_gvsoc_with_qemu.sh` expects a
 magia-sdk build made with `ubsan=1` (default `~/magia-sdk/build_mesh_ubsan`) and
 RTEMS built with `make rtems UBSAN=1`.
 
