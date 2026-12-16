@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run_qemu_suite_sanitizers.sh - run the MAGIA tests in the full QEMU (RTEMS) +
+# run_sanitizers_gvsoc_with_qemu.sh - run the MAGIA tests in the full QEMU (RTEMS) +
 # GVSoC (UMA) flow, one after the other, with the sanitizers, and summarize.
 #
 # Every mesh test of magia-sdk is embedded in the RTEMS sample test_elf_loader
@@ -25,7 +25,7 @@
 #   T=magia_v4:n_tiles_x=4,n_tiles_y=4,nb_pulp_cores=8
 # (build_gvsoc_sanitized.sh asan|tsan builds these two targets by default)
 #
-# Usage: run_qemu_suite_sanitizers.sh [options] asan|tsan|none [test ...]
+# Usage: run_sanitizers_gvsoc_with_qemu.sh [options] asan|tsan|none [test ...]
 #   no test given: every executable in <build-dir>/bin, except DEFAULT_EXCLUDES;
 #   tests given by name are always run, unless excluded with -x
 #   ELFs that start Spatz (spatz_init(), e.g. the mgc kernels) are always skipped:

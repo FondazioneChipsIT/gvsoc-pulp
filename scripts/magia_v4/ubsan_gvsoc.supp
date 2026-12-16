@@ -1,5 +1,5 @@
 # UBSan suppressions for GVSoC (UBSAN_OPTIONS=suppressions=<this file>), used by
-# launch_qemu_cheshire_gvsoc_magia_with_elf_loader.py and run_mesh_sanitizers.sh.
+# launch_qemu_cheshire_gvsoc_magia_with_elf_loader.py and run_sanitizers_gvsoc_standalone.sh.
 #
 # vptr false positives on the wire ports. Each model .so is loaded with
 # dlopen(RTLD_LOCAL) and exports only gv_new (version script,

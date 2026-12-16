@@ -6,7 +6,7 @@
 #   tsan  TSan                                    -> build-tsan / install-tsan
 #
 # These are the dirs used by the launcher (--sanitize / --tsan),
-# run_mesh_sanitizers.sh and run_qemu_suite_sanitizers.sh.
+# run_sanitizers_gvsoc_standalone.sh and run_sanitizers_gvsoc_with_qemu.sh.
 #
 # Usage: build_gvsoc_sanitized.sh [-g GVSOC_DIR] [-j N] [-n] asan|tsan [TARGET ...]
 #   TARGET        gvsoc targets (default: the magia_v4 4x4 target, standalone and

@@ -8,10 +8,10 @@ in `pulp/CMakeLists.txt`).
 | File | What it does |
 |---|---|
 | `launch_qemu_cheshire_gvsoc_magia_with_elf_loader.py` | Launcher of the UMA flow: creates the RAM/L2 and CSR memfds (`/tmp/magia_uma`, `/tmp/magia_csr`), starts GVSoC (`magia_v4:...,uma=true`) and QEMU on them. Options for ASan+UBSan (`--sanitize`), TSan (`--tsan`), Valgrind (`--valgrind`), `--end-on-gvsoc-exit`, `--report-tag`; see `-h`. |
-| `run_mesh_sanitizers.sh` | Runs the magia-sdk tests on GVSoC alone (`magia_v4` target without `uma`: ELF loader, private L2), one after the other, in mode `asan`, `tsan` or `none`, and writes a summary. |
-| `ubsan_gvsoc.supp` | UBSan suppressions for GVSoC (vptr false positives on the wire ports, whose typeinfo is local to each model `.so`), passed by the launcher (`--sanitize`) and by `run_mesh_sanitizers.sh asan`. |
+| `run_sanitizers_gvsoc_standalone.sh` | Runs the magia-sdk tests on GVSoC alone (`magia_v4` target without `uma`: ELF loader, private L2), one after the other, in mode `asan`, `tsan` or `none`, and writes a summary. |
+| `ubsan_gvsoc.supp` | UBSan suppressions for GVSoC (vptr false positives on the wire ports, whose typeinfo is local to each model `.so`), passed by the launcher (`--sanitize`) and by `run_sanitizers_gvsoc_standalone.sh asan`. |
 | `valgrind_qemu.supp` | Valgrind suppressions for QEMU (Helgrind false positives on RCU and vCPU kick, synchronized with C11 atomics), applied automatically by the launcher to QEMU under `--valgrind qemu\|both`. |
-| `run_qemu_suite_sanitizers.sh` | Runs the same tests in the full QEMU + GVSoC flow: each MAGIA ELF is embedded in the RTEMS sample `test_elf_loader` (`make rtems MAGIA_ELF=...`), `test_omp_offload` uses its own sample. Sanitizers on the simulators (`asan`, `tsan`) and UBSan on the guest code (RTEMS, MAGIA). |
+| `run_sanitizers_gvsoc_with_qemu.sh` | Runs the same tests in the full QEMU + GVSoC flow: each MAGIA ELF is embedded in the RTEMS sample `test_elf_loader` (`make rtems MAGIA_ELF=...`), `test_omp_offload` uses its own sample. Sanitizers on the simulators (`asan`, `tsan`) and UBSan on the guest code (RTEMS, MAGIA). |
 
 ## Mode selection in GVSoC
 
@@ -33,12 +33,12 @@ dir; the script stops if an existing build dir has other flags).
 ## Usage
 
     ./launch_qemu_cheshire_gvsoc_magia_with_elf_loader.py --bios <rtems>.exe --timeout 600
-    ./run_mesh_sanitizers.sh asan|tsan|none [test ...]
-    ./run_qemu_suite_sanitizers.sh [--no-omp] asan|tsan|none [test ...]
+    ./run_sanitizers_gvsoc_standalone.sh asan|tsan|none [test ...]
+    ./run_sanitizers_gvsoc_with_qemu.sh [--no-omp] asan|tsan|none [test ...]
 
 Run any of them with `-h` for the options. Without test names the two suites
 run every executable of the magia-sdk build dir except the tests using the NoC
-collectives (not modelled by magia_v4); `run_qemu_suite_sanitizers.sh` expects a
+collectives (not modelled by magia_v4); `run_sanitizers_gvsoc_with_qemu.sh` expects a
 magia-sdk build made with `ubsan=1` (default `~/magia-sdk/build_mesh_ubsan`) and
 RTEMS built with `make rtems UBSAN=1`.
 
@@ -53,14 +53,14 @@ The scripts assume the usual layout of the work area, overridable where noted:
 - magia-sdk in `~/magia-sdk` (`MAGIA_SDK=`), cpu-benchmarks-collection (RTEMS) in
   `~/cpu-benchmarks-collection` (`CBC=`).
 
-`run_qemu_suite_sanitizers.sh` finds the launcher next to itself, also when it
+`run_sanitizers_gvsoc_with_qemu.sh` finds the launcher next to itself, also when it
 is run through a symlink.
 
 ## Outputs
 
-- `run_mesh_sanitizers.sh`: `~/gvsoc/simout/mesh-<mode>/` (`<test>.log`,
+- `run_sanitizers_gvsoc_standalone.sh`: `~/gvsoc/simout/mesh-<mode>/` (`<test>.log`,
   `tsan-<test>.<pid>`, `summary.txt`).
-- `run_qemu_suite_sanitizers.sh`: `~/gvsoc/simout/qemu-<mode>/` (`<test>.log`,
+- `run_sanitizers_gvsoc_with_qemu.sh`: `~/gvsoc/simout/qemu-<mode>/` (`<test>.log`,
   `<test>.rtems.log`, `summary.txt`); simulator reports in `~/gvsoc/simout/`
   named after the test: `sanitizer-<qemu|gvsoc>-<test>.<pid>`,
   `sanitizer-<qemu|gvsoc>-<test>-stderr.<pid>.log`, `tsan-<qemu|gvsoc>-<test>.<pid>`.

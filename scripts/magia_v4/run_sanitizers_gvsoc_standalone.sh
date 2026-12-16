@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# run_mesh_sanitizers.sh - run the MAGIA mesh tests of magia-sdk on standalone
+# run_sanitizers_gvsoc_standalone.sh - run the MAGIA mesh tests of magia-sdk on standalone
 # GVSoC (magia_v4 target without uma: ELF loader, private L2, no QEMU/RTEMS)
 # with the sanitized GVSoC builds, one test after the other, and summarize.
 #
@@ -12,7 +12,7 @@
 #   T=magia_v4:n_tiles_x=4,n_tiles_y=4,nb_pulp_cores=8
 # (build_gvsoc_sanitized.sh asan|tsan builds these two targets by default)
 #
-# Usage: run_mesh_sanitizers.sh [options] asan|tsan|none [test ...]
+# Usage: run_sanitizers_gvsoc_standalone.sh [options] asan|tsan|none [test ...]
 #   no test given: every executable in <build-dir>/bin, except the excluded ones
 #   tests given by name are always run, unless excluded with -x
 # Options:
