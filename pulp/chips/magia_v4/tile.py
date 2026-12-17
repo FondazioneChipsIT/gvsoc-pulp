@@ -558,7 +558,8 @@ class MagiaV4Tile(gvsoc.systree.Component):
     def idma_config(axi_to_obi: bool) -> RegDmaV3Config:
         """Configuration of an iDMA channel (magia_tile_pkg.sv): a wide data
         path, one OBI port of the same width towards the TCDM, and the
-        idma_reg32_3d register file of iDMA v0.6.4. ``axi_to_obi`` reads the
+        idma_reg32_3d register file of the FondazioneChipsIT iDMA fork
+        (chips-it branch, 00970b2). ``axi_to_obi`` reads the
         L2 on AXI and writes the TCDM on OBI, otherwise the other way round."""
         axi = IdmaPortConfig(protocol=PROTOCOL_AXI)
         obi = IdmaPortConfig(protocol=PROTOCOL_OBI,
@@ -569,7 +570,9 @@ class MagiaV4Tile(gvsoc.systree.Component):
             buffer_depth=MagiaDSE.TILE_IDMA_BUFFER_DEPTH,
             req_fifo_depth=MagiaDSE.TILE_IDMA_JOB_FIFO_DEPTH,
             nb_dims=3,
-            max_num_streams=16,
+            # MaxNumStreams of the RTL register file (IDMA_MAX_STREAMS in
+            # tile_ctrl.h): NEXT_ID_0 at 0x0C, DONE_ID_0 at 0x14
+            max_num_streams=2,
             read=axi if axi_to_obi else obi,
             write=obi if axi_to_obi else axi)
 
